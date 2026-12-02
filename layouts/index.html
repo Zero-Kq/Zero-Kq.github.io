@@ -3,7 +3,7 @@
 {{- $slamCount := len (where $posts "Params.categories" "intersect" (slice "SLAM")) -}}
 {{- $rosCount := len (where $posts "Params.categories" "intersect" (slice "ROS")) -}}
 {{- $perceptionCount := len (where $posts "Params.categories" "intersect" (slice "感知")) -}}
-{{- $infraCount := len (where $posts "Params.categories" "intersect" (slice "linux" "Linux" "学习笔记" "其他" "Web" "技术")) -}}
+{{- $infraCount := len (where $posts "Params.categories" "intersect" (slice "Linux" "学习笔记" "其他" "Web" "技术")) -}}
 {{- $projects := where site.RegularPages "Section" "projects" -}}
 
 <section class="home-hero">
@@ -44,7 +44,6 @@
       <div class="hero-actions">
         <a class="btn btn-primary" href="{{ "posts/" | relURL }}">浏览全部博客 <span>→</span></a>
         <a class="btn btn-secondary" href="{{ "projects/" | relURL }}">查看学习系列与项目</a>
-        <a class="btn btn-secondary" href="{{ "archive/" | relURL }}">按时间轴回看</a>
       </div>
     </div>
 
@@ -98,7 +97,7 @@
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category=SLAM"><b>01</b><span>SLAM 状态估计、点云配准与回环检测</span><small>{{ printf "%02d" $slamCount }} 篇</small><i>→</i></a>
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category=ROS"><b>02</b><span>ROS 通信、PX4 无人机仿真与环境搭建</span><small>{{ printf "%02d" $rosCount }} 篇</small><i>→</i></a>
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "感知" | urlquery }}"><b>03</b><span>端侧视觉感知与 K230 YOLOv8 部署</span><small>{{ printf "%02d" $perceptionCount }} 篇</small><i>→</i></a>
-      <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "linux,学习笔记,其他,Web,技术" | urlquery }}"><b>04</b><span>Linux 系统配置、Git 与工程基建</span><small>{{ printf "%02d" $infraCount }} 篇</small><i>→</i></a>
+      <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "Linux,学习笔记,其他,Web,技术" | urlquery }}"><b>04</b><span>Linux 系统配置、Git 与工程基建</span><small>{{ printf "%02d" $infraCount }} 篇</small><i>→</i></a>
     </div>
   </div>
 </section>

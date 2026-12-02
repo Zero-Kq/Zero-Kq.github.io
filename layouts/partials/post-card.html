@@ -9,8 +9,8 @@
   data-tags="{{ delimit $tags "|" }}"
   data-search="{{ $searchText }}">
   <div class="post-card-top">
-    <span class="index-mark">{{ .Date.Format "02" }}</span>
-    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006.01" }}</time>
+    <span class="index-mark">{{ printf "%02d MIN" .ReadingTime }}</span>
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006.01.02" }}</time>
   </div>
   <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
   <p>{{ $desc }}</p>

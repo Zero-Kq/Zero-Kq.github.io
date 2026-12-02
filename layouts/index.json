@@ -1,0 +1,15 @@
+{{- $entries := slice -}}
+{{- range (where site.RegularPages "Section" "in" (slice "posts" "projects")).ByDate.Reverse -}}
+  {{- $description := .Description | default .Params.summary | default (.Summary | plainify | truncate 160) -}}
+  {{- $entries = $entries | append (dict
+    "title" .Title
+    "description" $description
+    "url" .RelPermalink
+    "date" (.Date.Format "2006-01-02")
+    "section" .Section
+    "categories" (.Params.categories | default (slice))
+    "tags" (.Params.tags | default (slice))
+    "readingTime" .ReadingTime
+  ) -}}
+{{- end -}}
+{{- $entries | jsonify -}}

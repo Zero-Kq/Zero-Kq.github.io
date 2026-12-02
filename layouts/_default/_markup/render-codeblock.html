@@ -1,6 +1,12 @@
 {{- if eq .Type "mermaid" }}
-<div class="mermaid">
-  {{- .Inner -}}
+<div class="diagram-wrap">
+  <div class="diagram-head">
+    <span>DIAGRAM · MERMAID</span>
+    <button class="panel-button diagram-expand" type="button" aria-haspopup="dialog" aria-controls="mediaLightbox" disabled>放大查看</button>
+  </div>
+  <div class="diagram-body">
+    <div class="mermaid">{{ .Inner }}</div>
+  </div>
 </div>
 {{- else }}
 {{- $result := transform.Highlight .Inner .Type -}}

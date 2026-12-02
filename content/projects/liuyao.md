@@ -4,6 +4,7 @@ date: 2026-11-26
 draft: false
 status: "ACTIVE · WEB LAB"
 badge: "STATIC WEB · GIST SYNC"
+visual: "hexagram"
 year: "2026"
 summary: "纯静态网页数据持久化实验项目。以六爻起卦与断象手记为载体，验证在无自建后端的 GitHub Pages 环境下，如何通过浏览器 localStorage 与 GitHub 私有 Gist 实现本地优先与跨设备同步。"
 highlights:

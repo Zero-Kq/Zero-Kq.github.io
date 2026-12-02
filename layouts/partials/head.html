@@ -8,6 +8,7 @@
   {{- end -}}
 </title>
 <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ if .IsPage }}{{ .Summary | plainify | truncate 140 }}{{ else }}{{ site.Params.description }}{{ end }}{{ end }}" />
+<link rel="alternate" type="application/rss+xml" title="{{ site.Title }} RSS" href="{{ "index.xml" | relURL }}" />
 <link rel="icon" type="image/svg+xml" href="{{ "images/mark.svg" | relURL }}" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,47 +37,115 @@
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof mermaid === 'undefined') return;
-    const nodes = Array.from(document.querySelectorAll('.mermaid'));
-    nodes.forEach(node => {
-      node.dataset.mermaidSrc = node.textContent;
-    });
+    const diagrams = Array.from(document.querySelectorAll('.mermaid'), node => ({
+      node,
+      source: node.textContent.trim()
+    }));
+    const palettes = {
+      light: {
+        background: '#fcfaf5',
+        primaryColor: '#f3ede0',
+        primaryTextColor: '#181715',
+        primaryBorderColor: '#9e6810',
+        secondaryColor: '#ebe6db',
+        secondaryTextColor: '#181715',
+        secondaryBorderColor: '#c4baa8',
+        tertiaryColor: '#f6f2e8',
+        tertiaryTextColor: '#181715',
+        tertiaryBorderColor: '#cfc7b8',
+        lineColor: '#9e6810',
+        textColor: '#181715',
+        mainBkg: '#f3ede0',
+        nodeBorder: '#9e6810',
+        clusterBkg: '#f5f1e7',
+        clusterBorder: '#c9bfa9',
+        edgeLabelBackground: '#fcfaf5',
+        actorBkg: '#f3ede0',
+        actorBorder: '#9e6810',
+        actorTextColor: '#181715',
+        signalColor: '#9e6810',
+        signalTextColor: '#181715',
+        labelBoxBkgColor: '#fcfaf5',
+        labelBoxBorderColor: '#d6cfc2',
+        fontSize: '13px'
+      },
+      dark: {
+        background: '#1a1916',
+        primaryColor: '#24221e',
+        primaryTextColor: '#f0ede6',
+        primaryBorderColor: '#e5a93c',
+        secondaryColor: '#1e1c18',
+        secondaryTextColor: '#f0ede6',
+        secondaryBorderColor: '#4c463b',
+        tertiaryColor: '#151411',
+        tertiaryTextColor: '#f0ede6',
+        tertiaryBorderColor: '#3a362d',
+        lineColor: '#d99e36',
+        textColor: '#f0ede6',
+        mainBkg: '#24221e',
+        nodeBorder: '#e5a93c',
+        clusterBkg: '#151412',
+        clusterBorder: '#3d382f',
+        edgeLabelBackground: '#1a1916',
+        actorBkg: '#24221e',
+        actorBorder: '#e5a93c',
+        actorTextColor: '#f0ede6',
+        signalColor: '#e5a93c',
+        signalTextColor: '#f0ede6',
+        labelBoxBkgColor: '#1a1916',
+        labelBoxBorderColor: '#312e28',
+        fontSize: '13px'
+      }
+    };
 
-    function renderMermaid(themeMode) {
-      const isLight = themeMode === 'light';
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: isLight ? 'neutral' : 'dark',
-        securityLevel: 'loose',
-        fontFamily: 'inherit',
-        themeVariables: isLight
-          ? {
-              primaryColor: '#ebe6db',
-              primaryTextColor: '#181715',
-              primaryBorderColor: '#9e6810',
-              lineColor: '#9e6810',
-              secondaryColor: '#f5f2eb',
-              tertiaryColor: '#fcfaf5'
+    let requestedRender = 0;
+    let renderQueue = Promise.resolve();
+
+    function renderMermaid() {
+      const request = ++requestedRender;
+      const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      renderQueue = renderQueue.then(async () => {
+        if (request !== requestedRender) return;
+        const colors = palettes[theme];
+        const labelBackground = colors.edgeLabelBackground;
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: 'base',
+          securityLevel: 'loose',
+          fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim(),
+          themeVariables: { ...colors, darkMode: theme === 'dark' },
+          themeCSS: `
+            .edgeLabel { background-color: ${labelBackground}; }
+            .edgeLabel span { background-color: ${labelBackground}; padding-inline: 4px; }
+            .edgeLabel rect { fill: ${labelBackground}; opacity: 1; }
+          `,
+          flowchart: { htmlLabels: true, curve: 'basis', padding: 14, nodeSpacing: 36, rankSpacing: 44, useMaxWidth: true },
+          sequence: { mirrorActors: false, actorMargin: 44, useMaxWidth: true }
+        });
+
+        for (const [index, { node, source }] of diagrams.entries()) {
+          if (request !== requestedRender) break;
+          try {
+            const { svg, bindFunctions } = await mermaid.render(`zero-diagram-${request}-${index}`, source);
+            if (request !== requestedRender) break;
+            node.innerHTML = svg;
+            const diagram = node.querySelector('svg');
+            if (diagram?.viewBox.baseVal.width) {
+              diagram.style.width = `min(100%, ${Math.ceil(diagram.viewBox.baseVal.width)}px)`;
+              diagram.style.maxWidth = '100%';
+              diagram.style.height = 'auto';
             }
-          : {
-              primaryColor: '#24221e',
-              primaryTextColor: '#f0ede6',
-              primaryBorderColor: '#e5a93c',
-              lineColor: '#e5a93c',
-              secondaryColor: '#1a1916',
-              tertiaryColor: '#121110'
-            }
-      });
-      nodes.forEach(node => {
-        node.removeAttribute('data-processed');
-        node.textContent = node.dataset.mermaidSrc || '';
-      });
-      mermaid.run({ nodes });
+            bindFunctions?.(node);
+            node.closest('.diagram-wrap').querySelector('.diagram-expand').disabled = !diagram;
+          } catch (error) {
+            console.warn('Mermaid render failed:', error);
+          }
+        }
+      }).catch(error => console.warn('Mermaid initialization failed:', error));
     }
 
-    renderMermaid(document.documentElement.dataset.theme || 'dark');
-    window.addEventListener('zero:themechange', (e) => {
-      renderMermaid(e.detail?.theme || 'dark');
-    });
+    renderMermaid();
+    window.addEventListener('zero:themechange', renderMermaid);
   });
 </script>
 {{- end }}

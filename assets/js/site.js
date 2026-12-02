@@ -1,12 +1,13 @@
 (() => {
   const html = document.documentElement;
   const THEME_KEY = 'zero-theme';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // 1. Theme Toggle (WebGL2 Ember Burn Shader — pre-baked tileable noise + native foreignObject capture)
   const themeBtn = document.getElementById('headerThemeBtn');
   if (themeBtn) {
     const EMBER_PARAMS = {
-      duration: 2.45,     // seconds
+      duration: 1.85,     // seconds
       emberGlow: 1.45,    // tendril (Ember glow)
       charScale: 1.45,    // noiseScale (Char scale)
       burnWidth: 1.8,     // softness (Burn width, px)
@@ -17,6 +18,7 @@
     let isTransitioning = false;
     let snapLibPromise = null;
     let fontCssPromise = null;
+    let embeddedFontCss = '';
     let glCtx = null;
 
     const applyTheme = (next) => {
@@ -102,7 +104,10 @@
         } catch (_) {
           return '';
         }
-      })();
+      })().then(css => {
+        embeddedFontCss = css;
+        return css;
+      });
       return fontCssPromise;
     };
 
@@ -131,9 +136,9 @@
       loadEmbeddedFontCss();
     };
 
-    // Preload modern-screenshot + loaded font slices silently on hover/focus
-    themeBtn.addEventListener('pointerenter', preloadCaptureAssets, { once: true, passive: true });
-    themeBtn.addEventListener('focus', preloadCaptureAssets, { once: true, passive: true });
+    for (const type of ['pointerenter', 'pointerdown', 'focus']) {
+      themeBtn.addEventListener(type, preloadCaptureAssets, { once: true, passive: true });
+    }
 
     // Pre-bake a seamless tileable 256x256 RGBA noise texture (R: low-freq, G: mid-freq, B: high-freq, A: hash)
     const createNoiseTexture = (gl) => {
@@ -278,23 +283,23 @@
           float coarse = n1.r;
           float fine   = n2.b;
 
-          float noiseOffset = (coarse - 0.5) * (minDim * 0.34) + (fine - 0.5) * (minDim * 0.095);
-
-          float dist = length(px - uOrigin);
-          float startMargin = minDim * 0.06;
-          float endMargin = minDim * 0.24 + 48.0;
-          float front = mix(-startMargin, uMaxDist + endMargin, uProgress);
-
-          float signedDist = (dist + noiseOffset) - front;
-
           float bw = max(uBurnWidth, 0.4);
           float coreW = bw * 2.5;
           float glowW = bw * 11.5;
           float charW = bw * 18.5;
 
+          float noiseOffset = (coarse - 0.5) * (minDim * 0.34) + (fine - 0.5) * (minDim * 0.095);
+          noiseOffset *= smoothstep(0.0, 0.12, uProgress);
+
+          float dist = length(px - uOrigin);
+          float endMargin = minDim * 0.24 + 48.0;
+          float front = mix(-coreW * 1.5, uMaxDist + endMargin, uProgress);
+
+          float signedDist = (dist + noiseOffset) - front;
+
           float flickSample = texture(uNoiseTex, nUv * 3.2 + vec2(uTime * 0.28 * uFlickerSpeed, -uTime * 0.22 * uFlickerSpeed)).b;
           float flicker = mix(0.75, 1.34, flickSample);
-          float edgeFade = smoothstep(0.0, 0.04, uProgress) * (1.0 - smoothstep(0.94, 1.0, uProgress));
+          float edgeFade = smoothstep(0.0, 0.015, uProgress) * (1.0 - smoothstep(0.94, 1.0, uProgress));
 
           vec4 oldCol = texture(uOldTex, texUv);
 
@@ -363,6 +368,7 @@
 
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -394,6 +400,17 @@
       return glCtx;
     };
 
+    const warmUpEmber = () => {
+      if (reducedMotion.matches) return;
+      preloadCaptureAssets();
+      initEmberGL();
+    };
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(warmUpEmber, { timeout: 1000 });
+    } else {
+      window.setTimeout(warmUpEmber, 600);
+    }
+
     // Gentle near-linear organic curve (avoids cubic stall-rush-stall feel)
     const easeSmooth = (t) => {
       const sine = 0.5 - 0.5 * Math.cos(Math.PI * t);
@@ -406,20 +423,13 @@
       if (isTransitioning) return;
 
       const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
-      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       themeBtn.classList.remove('is-rippling');
       void themeBtn.offsetWidth;
       themeBtn.classList.add('is-rippling');
       window.setTimeout(() => themeBtn.classList.remove('is-rippling'), 600);
 
-      if (reduceMotion) {
-        applyTheme(next);
-        return;
-      }
-
-      const engine = initEmberGL();
-      if (!engine) {
+      if (reducedMotion.matches) {
         applyTheme(next);
         return;
       }
@@ -429,8 +439,20 @@
       const originY = event && event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
 
       isTransitioning = true;
+      let engine;
+      let loadTimeout;
       try {
-        const [snapLib, fontCss] = await Promise.all([loadSnapLib(), loadEmbeddedFontCss()]);
+        engine = initEmberGL();
+        if (!engine) {
+          applyTheme(next);
+          return;
+        }
+
+        const snapLib = await Promise.race([
+          loadSnapLib(),
+          new Promise(resolve => { loadTimeout = setTimeout(() => resolve(null), 500); })
+        ]);
+        clearTimeout(loadTimeout);
         if (!snapLib) {
           applyTheme(next);
           return;
@@ -441,25 +463,26 @@
         const vh = html.clientHeight;
         const sx = window.scrollX;
         const sy = window.scrollY;
-        const snapScale = Math.min(window.devicePixelRatio || 1, 1.5);
+        const snapScale = 1;
+        const mainHeight = document.querySelector('body > main').offsetHeight;
+        const captureSections = 'main, .article-content, .post-grid, .archive-list, .site-footer';
 
         const snapCanvas = await snapLib.domToCanvas(document.body, {
           width: vw,
           height: vh,
           scale: snapScale,
+          timeout: 250,
           backgroundColor: bg,
           features: {
             copyScrollbar: false,
             restoreScrollPosition: false
           },
-          font: fontCss ? { cssText: fontCss } : { preferredFormat: 'woff2' },
+          font: embeddedFontCss ? { cssText: embeddedFontCss } : { preferredFormat: 'woff2' },
           filter: (node) => {
-            if (node instanceof Element) {
-              if (node.id === 'emberBurnCanvas' || node.hasAttribute('data-html2canvas-ignore')) {
-                return false;
-              }
-            }
-            return true;
+            if (!(node instanceof Element)) return true;
+            if (node.hasAttribute('data-html2canvas-ignore')) return false;
+            if (!node.parentElement?.matches(captureSections) || node.getBoundingClientRect().top <= vh + 120) return true;
+            return getComputedStyle(node).display.startsWith('inline');
           },
           style: {
             margin: '0',
@@ -480,6 +503,8 @@
                 el.style.removeProperty('block-size');
               }
             });
+            const mainEl = cloned.querySelector(':scope > main');
+            if (mainEl) mainEl.style.minHeight = `${mainHeight}px`;
             if (sy > 0 || sx > 0) {
               const header = cloned.querySelector(':scope > .site-header');
               if (header) {
@@ -487,7 +512,6 @@
                 header.style.top = '0';
                 header.style.zIndex = '40';
               }
-              const mainEl = cloned.querySelector(':scope > main');
               if (mainEl) {
                 mainEl.style.transform = `translate(${-sx}px, ${-sy}px)`;
               }
@@ -542,20 +566,17 @@
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         };
 
-        // 1. Paint opaque frame 0 first so the canvas completely covers the old page
+        // Paint opaque frame 0 to cover the old page, flip the real DOM underneath, then start burning continuously.
         renderFrame(0, 0);
         canvas.style.display = 'block';
         await nextFrame();
 
-        // 2. Flip real DOM underneath & let browser finish full repaint before starting timer
+        html.classList.add('is-theme-burning');
         applyTheme(next);
         await nextFrame();
-        await nextFrame();
 
-        // 3. Start animation clock cleanly on a fresh vsync frame
         const totalMs = EMBER_PARAMS.duration * 1000;
         let startTime = null;
-
         await new Promise((resolve) => {
           const tick = (now) => {
             if (startTime === null) startTime = now;
@@ -577,6 +598,8 @@
         console.warn('Ember burn fallback:', err);
         if (html.dataset.theme !== next) applyTheme(next);
       } finally {
+        clearTimeout(loadTimeout);
+        html.classList.remove('is-theme-burning');
         if (engine && engine.canvas) engine.canvas.style.display = 'none';
         isTransitioning = false;
       }
@@ -603,34 +626,150 @@
     });
   }
 
-  // 3. Header Search & '/' Shortcut
+  // 3. Dialogs and site search
+  document.querySelectorAll('.site-dialog').forEach(dialog => {
+    let backdropPointerDown = false;
+    const isOutside = (event) => {
+      const rect = dialog.getBoundingClientRect();
+      return event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom;
+    };
+    dialog.querySelector('[data-dialog-close]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('pointerdown', event => {
+      backdropPointerDown = event.target === dialog && isOutside(event);
+    });
+    dialog.addEventListener('click', event => {
+      const shouldClose = backdropPointerDown && event.target === dialog && isOutside(event);
+      backdropPointerDown = false;
+      if (shouldClose) dialog.close();
+    });
+  });
+
   const filterInput = document.getElementById('postFilterInput');
   const headerSearchBtn = document.getElementById('headerSearchBtn');
+  const commandSearch = document.getElementById('commandSearch');
+  const commandInput = document.getElementById('commandInput');
+  const commandResults = document.getElementById('commandResults');
+  const commandStatus = document.getElementById('commandStatus');
+  let searchEntries;
+  let searchRequest;
+  let searchOptions = [];
+  let selectedResult = -1;
 
-  function focusOrJumpSearch() {
-    if (filterInput) {
-      filterInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => filterInput.focus({ preventScroll: true }), 80);
-      return;
-    }
-    const targetUrl = headerSearchBtn?.dataset.searchUrl;
-    if (targetUrl) {
-      window.location.href = targetUrl;
+  function selectSearchResult(index, scroll = false) {
+    searchOptions[selectedResult]?.setAttribute('aria-selected', 'false');
+    selectedResult = index;
+    const option = searchOptions[index];
+    if (option) {
+      option.setAttribute('aria-selected', 'true');
+      commandInput.setAttribute('aria-activedescendant', option.id);
+      if (scroll) option.scrollIntoView({ block: 'nearest' });
+    } else {
+      commandInput.removeAttribute('aria-activedescendant');
     }
   }
 
-  if (headerSearchBtn) {
-    headerSearchBtn.addEventListener('click', focusOrJumpSearch);
+  function renderSearchResults() {
+    if (!searchEntries) return;
+    const query = commandInput.value.trim().toLowerCase();
+    const terms = query ? query.split(/\s+/) : [];
+    const matches = searchEntries.filter(entry => terms.every(term => entry.searchText.includes(term)));
+    searchOptions = matches.map((entry, index) => {
+      const option = document.createElement('a');
+      option.href = entry.url;
+      option.id = `command-result-${index}`;
+      option.tabIndex = -1;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+
+      const title = document.createElement('strong');
+      title.textContent = entry.title;
+      const meta = document.createElement('span');
+      meta.className = 'command-result-meta';
+      meta.textContent = `${entry.section === 'projects' ? '项目' : '博客'} · ${entry.date}`;
+      option.append(title, meta);
+      if (entry.description) {
+        const description = document.createElement('span');
+        description.className = 'command-result-description';
+        description.textContent = entry.description;
+        option.append(description);
+      }
+      return option;
+    });
+    selectedResult = -1;
+    commandResults.replaceChildren(...searchOptions);
+    commandResults.scrollTop = 0;
+    commandInput.setAttribute('aria-expanded', String(searchOptions.length > 0));
+    commandStatus.textContent = matches.length ? `${matches.length} 条结果` : '没有找到匹配的博客或项目。';
+    selectSearchResult(searchOptions.length ? 0 : -1);
   }
 
-  window.addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-    const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
-      return;
+  function openCommandSearch() {
+    if (commandSearch.open || document.querySelector('.site-dialog[open]')) return;
+    commandSearch.showModal();
+    commandInput.select();
+    if (searchEntries) {
+      renderSearchResults();
+    } else if (!searchRequest) {
+      commandStatus.textContent = '正在加载搜索索引…';
+      searchRequest = fetch(commandSearch.dataset.indexUrl)
+        .then(response => {
+          if (!response.ok) throw new Error(response.status);
+          return response.json();
+        })
+        .then(entries => {
+          searchEntries = entries.map(entry => ({
+            ...entry,
+            searchText: [entry.title, entry.description, ...entry.categories, ...entry.tags].join(' ').toLowerCase()
+          }));
+          if (commandSearch.open) renderSearchResults();
+        })
+        .catch(() => { commandStatus.textContent = '搜索索引加载失败，关闭后可重新打开重试。'; })
+        .finally(() => { searchRequest = null; });
     }
-    e.preventDefault();
-    focusOrJumpSearch();
+  }
+
+  headerSearchBtn.addEventListener('click', openCommandSearch);
+  commandInput.addEventListener('input', renderSearchResults);
+  commandSearch.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    commandSearch.close();
+  });
+  commandInput.addEventListener('keydown', event => {
+    if (event.isComposing || !searchOptions.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      selectSearchResult((selectedResult + step + searchOptions.length) % searchOptions.length, true);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      searchOptions[selectedResult]?.click();
+    }
+  });
+  commandSearch.addEventListener('close', () => {
+    commandInput.setAttribute('aria-expanded', 'false');
+    commandInput.removeAttribute('aria-activedescendant');
+  });
+
+  window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (commandSearch.open) commandInput.focus();
+      else openCommandSearch();
+    } else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const active = document.activeElement;
+      if (active?.matches('input, textarea, select') || active?.isContentEditable ||
+          document.querySelector('.site-dialog[open]')) return;
+      event.preventDefault();
+      if (filterInput) {
+        filterInput.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
+        filterInput.focus({ preventScroll: true });
+      } else {
+        openCommandSearch();
+      }
+    }
   });
 
   if (filterInput && window.location.hash === '#filter') {
@@ -645,28 +784,22 @@
     const resultText = document.getElementById('filterResultText');
     const emptyState = document.getElementById('blogEmptyState');
     const resetBtn = document.getElementById('resetFilterBtn');
+    const activeFilters = document.getElementById('activeFilters');
+    const viewButtons = document.querySelectorAll('#postViewToggle [data-view]');
+    const viewKey = 'zero-posts-view';
     const totalCount = cards.length;
 
     const params = new URLSearchParams(window.location.search);
-    let activeCategories = params.get('category')
-      ? params.get('category').split(',').map(s => s.trim()).filter(Boolean)
-      : [];
-    let activeTag = params.get('tag') ? params.get('tag').trim() : '';
+    let activeCategories = (params.get('category') || '').split(',').map(name => name.trim()).filter(Boolean);
+    let activeTag = (params.get('tag') || '').trim();
     let searchQuery = params.get('q') || '';
-    if (searchQuery) {
-      filterInput.value = searchQuery;
-    }
+    filterInput.value = searchQuery;
 
     function syncUrl() {
-      const nextParams = new URLSearchParams();
-      if (activeCategories.length > 0) {
-        nextParams.set('category', activeCategories.join(','));
-      }
-      if (activeTag) {
-        nextParams.set('tag', activeTag);
-      }
-      if (searchQuery.trim()) {
-        nextParams.set('q', searchQuery.trim());
+      const nextParams = new URLSearchParams(window.location.search);
+      for (const [name, value] of [['category', activeCategories.join(',')], ['tag', activeTag], ['q', searchQuery.trim()]]) {
+        if (value) nextParams.set(name, value);
+        else nextParams.delete(name);
       }
       const query = nextParams.toString();
       const nextUrl = window.location.pathname + (query ? `?${query}` : '') + (window.location.hash || '');
@@ -679,12 +812,68 @@
       const activeLower = new Set(activeCategories.map(c => c.toLowerCase()));
       chips.forEach(chip => {
         const cat = chip.dataset.cat;
-        if (cat === 'all') {
-          chip.classList.toggle('is-active', activeCategories.length === 0 && !activeTag);
-        } else {
-          chip.classList.toggle('is-active', activeLower.has(cat.toLowerCase()));
-        }
+        const active = cat === 'all' ? !activeCategories.length : activeLower.has(cat.toLowerCase());
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
       });
+    }
+
+    function refreshFilters() {
+      updateChips();
+      applyFilter();
+      syncUrl();
+    }
+
+    function clearFilters() {
+      activeCategories = [];
+      activeTag = '';
+      searchQuery = '';
+      filterInput.value = '';
+      refreshFilters();
+      filterInput.focus({ preventScroll: true });
+    }
+
+    function renderFilterTokens() {
+      activeFilters.replaceChildren();
+      function addToken(label, remove) {
+        const token = document.createElement('button');
+        token.type = 'button';
+        token.className = 'panel-button filter-token';
+        token.textContent = label;
+        token.setAttribute('aria-label', `移除${label}`);
+        const close = document.createElement('span');
+        close.setAttribute('aria-hidden', 'true');
+        close.textContent = '×';
+        token.append(close);
+        token.addEventListener('click', () => {
+          const index = Array.from(activeFilters.children).indexOf(token);
+          remove();
+          refreshFilters();
+          const focus = activeFilters.children[index] || filterInput;
+          focus.focus({ preventScroll: true });
+        });
+        activeFilters.append(token);
+      }
+
+      activeCategories.forEach((cat, index) => {
+        const name = chips.find(chip => chip.dataset.cat.toLowerCase() === cat.toLowerCase())?.dataset.cat || cat;
+        addToken(`分类 · ${name}`, () => { activeCategories.splice(index, 1); });
+      });
+      if (activeTag) addToken(`标签 · ${activeTag}`, () => { activeTag = ''; });
+      if (searchQuery.trim()) {
+        addToken(`搜索 · ${searchQuery.trim()}`, () => {
+          searchQuery = '';
+          filterInput.value = '';
+        });
+      }
+      if (activeFilters.childElementCount) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'panel-button clear-filters';
+        clear.textContent = '清空筛选';
+        clear.addEventListener('click', clearFilters);
+        activeFilters.append(clear);
+      }
     }
 
     function applyFilter() {
@@ -707,30 +896,16 @@
         if (show) visible++;
       });
 
-      if (resultText) {
-        let label = `显示 ${visible} / ${totalCount} 篇文章`;
-        if (activeCategories.length > 0) {
-          label += ` · 分类：${activeCategories.join(' / ')}`;
-        }
-        if (activeTag) {
-          label += ` · 标签：${activeTag}`;
-        }
-        resultText.textContent = label;
-      }
-
-      if (emptyState) {
-        emptyState.classList.toggle('is-visible', visible === 0);
-      }
+      resultText.textContent = `显示 ${visible} / ${totalCount} 篇文章`;
+      emptyState.classList.toggle('is-visible', visible === 0);
+      renderFilterTokens();
     }
 
     chips.forEach(chip => {
       chip.addEventListener('click', () => {
         const cat = chip.dataset.cat;
-        activeTag = '';
         activeCategories = cat === 'all' ? [] : [cat];
-        updateChips();
-        applyFilter();
-        syncUrl();
+        refreshFilters();
       });
     });
 
@@ -740,25 +915,255 @@
       syncUrl();
     });
 
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        activeCategories = [];
-        activeTag = '';
-        searchQuery = '';
-        filterInput.value = '';
-        updateChips();
-        applyFilter();
-        syncUrl();
+    resetBtn.addEventListener('click', clearFilters);
+
+    const setPostView = (view) => {
+      blogGrid.classList.toggle('is-compact', view === 'compact');
+      viewButtons.forEach(button => button.setAttribute('aria-pressed', String(view === button.dataset.view)));
+    };
+    try {
+      setPostView(localStorage.getItem(viewKey) === 'compact' ? 'compact' : 'grid');
+    } catch (_) {}
+    viewButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const view = button.dataset.view;
+        setPostView(view);
+        try {
+          localStorage.setItem(viewKey, view);
+        } catch (_) {}
       });
-    }
+    });
 
     updateChips();
     applyFilter();
   }
 
+  const backToTop = document.getElementById('backToTop');
+  const updateBackToTop = () => backToTop.classList.toggle('is-visible', window.scrollY > 480);
+  window.addEventListener('scroll', updateBackToTop, { passive: true });
+  backToTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  });
+  updateBackToTop();
+
   // 5. Article Detail Enhancements
   const articleContent = document.querySelector('.article-content');
   if (articleContent) {
+    const lightbox = document.getElementById('mediaLightbox');
+    const media = document.getElementById('lightboxMedia');
+    const mediaTitle = document.getElementById('lightboxTitle');
+    const caption = document.getElementById('lightboxCaption');
+    const zoom = document.getElementById('lightboxZoom');
+    const zoomResetBtn = zoom.querySelector('[data-zoom="reset"]');
+    let diagramPreview;
+
+    function openLightbox(content, title, description = '') {
+      const isDiagram = Boolean(diagramPreview);
+      zoom.hidden = !isDiagram;
+      lightbox.classList.toggle('is-diagram-mode', isDiagram);
+      media.classList.toggle('is-pannable', isDiagram);
+      media.classList.remove('is-dragging');
+      media.replaceChildren(content);
+      mediaTitle.textContent = title;
+      caption.textContent = description;
+      caption.hidden = !description;
+      lightbox.showModal();
+      media.scrollTo(0, 0);
+    }
+
+    function applyDiagramTransform() {
+      if (!diagramPreview) return;
+      const { host, svg, naturalWidth, naturalHeight, tx, ty, scale, fitScale } = diagramPreview;
+      svg.style.width = `${Math.round(naturalWidth * scale)}px`;
+      svg.style.height = `${Math.round(naturalHeight * scale)}px`;
+      host.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+      if (zoomResetBtn) {
+        zoomResetBtn.textContent = `${Math.round((scale / fitScale) * 100)}%`;
+      }
+    }
+
+    function resetDiagramView() {
+      if (!diagramPreview) return;
+      const { naturalWidth, naturalHeight } = diagramPreview;
+      const vw = Math.max(media.clientWidth, 1);
+      const vh = Math.max(media.clientHeight, 1);
+      const pad = 48;
+      const fitScale = Math.min((vw - pad) / naturalWidth, (vh - pad) / naturalHeight, 2);
+      diagramPreview.fitScale = fitScale > 0 ? fitScale : 1;
+      diagramPreview.minScale = Math.min(diagramPreview.fitScale * 0.35, 0.35);
+      diagramPreview.maxScale = Math.max(diagramPreview.fitScale * 6, 5);
+      diagramPreview.scale = diagramPreview.fitScale;
+      diagramPreview.tx = (vw - naturalWidth * diagramPreview.scale) / 2;
+      diagramPreview.ty = (vh - naturalHeight * diagramPreview.scale) / 2;
+      applyDiagramTransform();
+    }
+
+    function zoomDiagram(factor, clientX, clientY) {
+      if (!diagramPreview) return;
+      const { scale, minScale, maxScale } = diagramPreview;
+      const nextScale = Math.min(maxScale, Math.max(minScale, scale * factor));
+      if (nextScale === scale) return;
+      const rect = media.getBoundingClientRect();
+      const mx = typeof clientX === 'number' ? clientX - rect.left : rect.width / 2;
+      const my = typeof clientY === 'number' ? clientY - rect.top : rect.height / 2;
+      const ratio = nextScale / scale;
+      diagramPreview.tx = mx - (mx - diagramPreview.tx) * ratio;
+      diagramPreview.ty = my - (my - diagramPreview.ty) * ratio;
+      diagramPreview.scale = nextScale;
+      applyDiagramTransform();
+    }
+
+    lightbox.addEventListener('close', () => {
+      if (lightbox.open) return;
+      lightbox.classList.remove('is-diagram-mode');
+      media.classList.remove('is-pannable', 'is-dragging');
+      media.replaceChildren();
+      diagramPreview = null;
+    });
+
+    zoom.querySelector('[data-zoom="in"]').addEventListener('click', () => zoomDiagram(1.25));
+    zoom.querySelector('[data-zoom="out"]').addEventListener('click', () => zoomDiagram(0.8));
+    zoomResetBtn?.addEventListener('click', resetDiagramView);
+
+    media.addEventListener('wheel', event => {
+      if (!diagramPreview) return;
+      event.preventDefault();
+      const clampedDelta = Math.max(-240, Math.min(240, event.deltaY));
+      zoomDiagram(Math.exp(-clampedDelta * 0.0022), event.clientX, event.clientY);
+    }, { passive: false });
+
+    media.addEventListener('pointerdown', event => {
+      if (!diagramPreview || event.button !== 0) return;
+      event.preventDefault();
+      diagramPreview.dragging = true;
+      diagramPreview.pointerId = event.pointerId;
+      diagramPreview.startX = event.clientX;
+      diagramPreview.startY = event.clientY;
+      diagramPreview.startTx = diagramPreview.tx;
+      diagramPreview.startTy = diagramPreview.ty;
+      media.classList.add('is-dragging');
+      media.setPointerCapture(event.pointerId);
+    });
+
+    media.addEventListener('pointermove', event => {
+      if (!diagramPreview?.dragging || event.pointerId !== diagramPreview.pointerId) return;
+      diagramPreview.tx = diagramPreview.startTx + (event.clientX - diagramPreview.startX);
+      diagramPreview.ty = diagramPreview.startTy + (event.clientY - diagramPreview.startY);
+      applyDiagramTransform();
+    });
+
+    const stopDiagramDrag = event => {
+      if (!diagramPreview?.dragging || (event && event.pointerId !== diagramPreview.pointerId)) return;
+      diagramPreview.dragging = false;
+      diagramPreview.pointerId = null;
+      media.classList.remove('is-dragging');
+      if (event && media.hasPointerCapture(event.pointerId)) {
+        media.releasePointerCapture(event.pointerId);
+      }
+    };
+    media.addEventListener('pointerup', stopDiagramDrag);
+    media.addEventListener('pointercancel', stopDiagramDrag);
+
+    media.addEventListener('dblclick', event => {
+      if (!diagramPreview) return;
+      if (Math.abs(diagramPreview.scale - diagramPreview.fitScale) > 0.05) {
+        resetDiagramView();
+      } else {
+        zoomDiagram(1.8, event.clientX, event.clientY);
+      }
+    });
+
+    lightbox.addEventListener('keydown', event => {
+      if (!diagramPreview) return;
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        zoomDiagram(1.25);
+      } else if (event.key === '-') {
+        event.preventDefault();
+        zoomDiagram(0.8);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        resetDiagramView();
+      }
+    });
+
+    articleContent.querySelectorAll('img').forEach(image => {
+      const previewImage = () => {
+        const preview = document.createElement('img');
+        preview.src = image.currentSrc || image.src;
+        preview.alt = image.alt;
+        diagramPreview = null;
+        openLightbox(preview, '图片预览', image.alt);
+      };
+      if (image.closest('a, button')) {
+        image.addEventListener('click', event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          previewImage();
+        });
+        return;
+      }
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'image-preview-trigger';
+      trigger.setAttribute('aria-label', image.alt ? `放大图片 · ${image.alt}` : '放大图片');
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.setAttribute('aria-controls', lightbox.id);
+      image.before(trigger);
+      trigger.append(image);
+      trigger.addEventListener('click', previewImage);
+    });
+
+    articleContent.querySelectorAll('.diagram-wrap').forEach(wrapper => {
+      const diagram = wrapper.querySelector('.mermaid');
+      const previewDiagram = () => {
+        const source = diagram.querySelector('svg');
+        if (!source) return;
+        const preview = source.cloneNode(true);
+        const host = document.createElement('div');
+        host.className = 'lightbox-diagram';
+        // Scope Mermaid's stylesheet and marker IDs to the preview.
+        host.attachShadow({ mode: 'open' }).append(preview);
+        const box = source.viewBox.baseVal;
+        const rect = source.getBoundingClientRect();
+        const naturalWidth = Math.ceil(box.width || rect.width || 800);
+        const naturalHeight = Math.ceil(box.height || rect.height || 450);
+        if (!preview.getAttribute('viewBox')) {
+          preview.setAttribute('viewBox', `0 0 ${naturalWidth} ${naturalHeight}`);
+        }
+        preview.removeAttribute('width');
+        preview.removeAttribute('height');
+        Object.assign(preview.style, {
+          display: 'block',
+          width: `${naturalWidth}px`,
+          height: `${naturalHeight}px`,
+          maxWidth: 'none',
+          pointerEvents: 'none',
+          userSelect: 'none'
+        });
+        diagramPreview = {
+          host,
+          svg: preview,
+          naturalWidth,
+          naturalHeight,
+          scale: 1,
+          fitScale: 1,
+          minScale: 0.35,
+          maxScale: 5,
+          tx: 0,
+          ty: 0,
+          dragging: false,
+          pointerId: null
+        };
+        openLightbox(host, 'Mermaid 框图', '滚轮缩放 · 左键拖动 · 双击或按 0 重置');
+        resetDiagramView();
+      };
+      wrapper.querySelector('.diagram-expand').addEventListener('click', previewDiagram);
+      diagram.addEventListener('click', event => {
+        if (event.target.closest('svg') && !event.target.closest('a, [role="link"]')) previewDiagram();
+      });
+    });
+
     // 5a. Reading progress bar
     const progressBar = document.getElementById('readingProgress');
     if (progressBar) {
@@ -803,6 +1208,7 @@
       textarea.value = text;
       textarea.readOnly = true;
       textarea.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0';
+      const focused = document.activeElement;
       document.body.appendChild(textarea);
       try {
         textarea.focus({ preventScroll: true });
@@ -810,8 +1216,40 @@
         if (!document.execCommand('copy')) throw new Error('copy failed');
       } finally {
         textarea.remove();
+        focused?.focus({ preventScroll: true });
       }
     }
+
+    articleContent.querySelectorAll('h2[id], h3[id], h4[id]').forEach(heading => {
+      const anchor = document.createElement('button');
+      anchor.type = 'button';
+      anchor.className = 'heading-anchor';
+      anchor.textContent = '#';
+      const label = `复制标题链接 · ${heading.textContent.trim()}`;
+      anchor.title = label;
+      anchor.setAttribute('aria-label', label);
+      let timer;
+      anchor.addEventListener('click', async () => {
+        clearTimeout(timer);
+        const url = new URL(window.location.href);
+        url.hash = encodeURIComponent(heading.id);
+        try {
+          await copyText(url.href);
+          anchor.textContent = '✓';
+          anchor.setAttribute('aria-label', '链接已复制');
+        } catch (_) {
+          anchor.textContent = '!';
+          anchor.setAttribute('aria-label', '复制失败');
+        }
+        anchor.dataset.copyStatus = '';
+        timer = setTimeout(() => {
+          anchor.textContent = '#';
+          anchor.setAttribute('aria-label', label);
+          delete anchor.dataset.copyStatus;
+        }, 1600);
+      });
+      heading.append(anchor);
+    });
 
     function attachCodeHeader(container, codeEl, lang) {
       if (container.querySelector(':scope > .code-head')) return;
@@ -885,8 +1323,9 @@
     });
 
     // 5d. TOC Smooth Scroll & ScrollSpy
-    const tocLinks = Array.from(document.querySelectorAll('.toc-rail #TableOfContents a, .mobile-toc #TableOfContents a'));
-    const railLinks = Array.from(document.querySelectorAll('.toc-rail #TableOfContents a'));
+    const tocLinks = document.querySelectorAll('.toc-rail #TableOfContents a, #MobileTableOfContents a');
+    const rail = document.querySelector('.toc-rail');
+    const railLinks = Array.from(rail?.querySelectorAll('#TableOfContents a') || []);
 
     tocLinks.forEach(link => {
       link.addEventListener('click', (e) => {
@@ -896,10 +1335,10 @@
         const target = document.getElementById(id);
         if (!target) return;
         e.preventDefault();
-        const y = target.getBoundingClientRect().top + window.scrollY - 88;
-        window.scrollTo({ top: y, behavior: 'smooth' });
         const mobileDetails = link.closest('details.mobile-toc');
         if (mobileDetails) mobileDetails.open = false;
+        const y = target.getBoundingClientRect().top + window.scrollY - 88;
+        window.scrollTo({ top: y, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
       });
     });
 
@@ -914,22 +1353,39 @@
 
       if (headings.length > 0) {
         let spyTick = false;
+        let currentLink = null;
         const updateTocSpy = () => {
           spyTick = false;
+          if (!rail.clientHeight) return;
           let current = headings[0];
-          const offset = window.scrollY + 120;
+          const scrollY = window.scrollY;
+          const offset = scrollY + 120;
           for (const item of headings) {
-            if (item.el.offsetTop <= offset) current = item;
+            if (item.el.getBoundingClientRect().top + scrollY <= offset) current = item;
             else break;
           }
-          railLinks.forEach(a => a.classList.toggle('is-current', a === current.link));
+          if (current.link === currentLink) return;
+          currentLink?.classList.remove('is-current');
+          currentLink?.removeAttribute('aria-current');
+          currentLink = current.link;
+          currentLink.classList.add('is-current');
+          currentLink.setAttribute('aria-current', 'location');
+
+          const rect = currentLink.getBoundingClientRect();
+          const railTop = rail.getBoundingClientRect().top + rail.clientTop;
+          const railBottom = railTop + rail.clientHeight;
+          const delta = rect.top < railTop ? rect.top - railTop : Math.max(0, rect.bottom - railBottom);
+          if (delta) rail.scrollBy({ top: delta, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
         };
-        window.addEventListener('scroll', () => {
+        const scheduleTocSpy = () => {
           if (!spyTick) {
             spyTick = true;
             requestAnimationFrame(updateTocSpy);
           }
-        }, { passive: true });
+        };
+        window.addEventListener('scroll', scheduleTocSpy, { passive: true });
+        window.addEventListener('resize', scheduleTocSpy, { passive: true });
+        new ResizeObserver(scheduleTocSpy).observe(articleContent);
         updateTocSpy();
       }
     }

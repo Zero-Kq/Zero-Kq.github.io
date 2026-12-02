@@ -6,7 +6,7 @@ hasCJKLanguage = true
 enableRobotsTXT = true
 
 [outputs]
-  home = ["HTML", "RSS"]
+  home = ["HTML", "RSS", "JSON"]
 
 [taxonomies]
   category = "categories"

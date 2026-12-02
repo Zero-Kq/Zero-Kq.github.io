@@ -26,6 +26,38 @@
 
   {{- partial "footer.html" . -}}
 
+  <button class="panel-button back-to-top" id="backToTop" type="button" aria-label="回到顶部" title="回到顶部" data-html2canvas-ignore>
+    <span aria-hidden="true">↑</span>
+  </button>
+
+  <dialog class="site-dialog command-search" id="commandSearch" aria-labelledby="commandSearchTitle" data-index-url="{{ "index.json" | relURL }}" data-html2canvas-ignore>
+    <div class="dialog-head">
+      <h2 id="commandSearchTitle">站内搜索</h2>
+      <button class="panel-button" type="button" data-dialog-close aria-label="关闭搜索">ESC <span aria-hidden="true">×</span></button>
+    </div>
+    <label class="search-box command-input">
+      <input id="commandInput" type="search" role="combobox" aria-label="搜索博客和项目" aria-autocomplete="list" aria-controls="commandResults" aria-expanded="false" placeholder="搜索标题、摘要、分类或标签" autocomplete="off" autofocus />
+    </label>
+    <p class="command-status" id="commandStatus" role="status"></p>
+    <div class="command-results" id="commandResults" role="listbox" aria-label="搜索结果"></div>
+  </dialog>
+
+  <dialog class="site-dialog media-lightbox" id="mediaLightbox" aria-labelledby="lightboxTitle" data-html2canvas-ignore>
+    <div class="dialog-head">
+      <h2 id="lightboxTitle">预览</h2>
+      <div class="lightbox-actions">
+        <div class="lightbox-zoom" id="lightboxZoom" role="group" aria-label="框图缩放" hidden>
+          <button class="panel-button" type="button" data-zoom="out" aria-label="缩小框图" title="缩小框图 (−)">−</button>
+          <button class="panel-button lightbox-zoom-value" type="button" data-zoom="reset" aria-label="重置缩放与位置" title="重置视图 (0)">100%</button>
+          <button class="panel-button" type="button" data-zoom="in" aria-label="放大框图" title="放大框图 (+)">+</button>
+        </div>
+        <button class="panel-button" type="button" data-dialog-close aria-label="关闭预览" autofocus>关闭 <span aria-hidden="true">×</span></button>
+      </div>
+    </div>
+    <div class="lightbox-media" id="lightboxMedia" tabindex="0" aria-label="预览内容"></div>
+    <p class="lightbox-caption" id="lightboxCaption" hidden></p>
+  </dialog>
+
   {{- $siteJS := resources.Get "js/site.js" | minify | fingerprint }}
   <script defer src="{{ $siteJS.RelPermalink }}" integrity="{{ $siteJS.Data.Integrity }}"></script>
 

@@ -35,11 +35,11 @@
   {{- if $hasToc }}
   <details class="mobile-toc">
     <summary>ON THIS PAGE · 目录</summary>
-    {{ .TableOfContents }}
+    {{ replace .TableOfContents "id=\"TableOfContents\"" "id=\"MobileTableOfContents\"" | safeHTML }}
   </details>
   {{- end }}
 
-  <div class="article-layout">
+  <div class="article-layout {{ if $hasToc }}has-toc{{ else }}no-toc{{ end }}">
     <div class="article-content">
       {{ .Content }}
 

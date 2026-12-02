@@ -28,6 +28,13 @@
           <rect x="116" y="64" width="56" height="22" stroke="var(--accent)" fill="var(--accent-soft)" stroke-width="1.3" />
           <text x="144" y="79" text-anchor="middle" font-family="monospace" font-size="9" fill="var(--accent)">UPDATE ↑</text>
         </svg>
+        {{- else if eq .Params.visual "hexagram" }}
+        <svg class="hexagram-visual" viewBox="0 0 210 130" fill="none" aria-hidden="true">
+          <rect x="28" y="13" width="154" height="104" stroke="var(--line)" />
+          <path d="M105 13v104 M28 65h154" stroke="var(--line)" stroke-dasharray="3 4" />
+          <path d="M28 27h10m-10 15h10m-10 15h10m-10 16h10m-10 15h10m-10 15h10 M172 27h10m-10 15h10m-10 15h10m-10 16h10m-10 15h10m-10 15h10" stroke="var(--muted)" />
+          <path d="M55 27h100 M55 42h41m18 0h41 M55 57h100 M55 73h41m18 0h41 M55 88h100 M55 103h41m18 0h41" stroke="var(--accent)" stroke-width="3" />
+        </svg>
         {{- else }}
         <svg viewBox="0 0 210 130" fill="none" aria-hidden="true">
           <polygon points="105,18 165,48 165,98 105,124 45,98 45,48" stroke="var(--line)" stroke-width="1.2" />

@@ -4,7 +4,7 @@ description = "介绍如何将 Electron 框架或解压即用的 Linux 应用程
 date = '2026-06-11'
 draft = false
 tags = ["linux", "工具"]
-categories = ["linux"]
+categories = ["Linux"]
 toc = true
 +++
 
