@@ -4,6 +4,7 @@ locale = 'zh-CN'
 title = 'Zero'
 hasCJKLanguage = true
 enableRobotsTXT = true
+ignoreFiles = ['content[/\\]posts[/\\]_drafts([/\\]|$)']
 
 [outputs]
   home = ["HTML", "RSS", "JSON"]
