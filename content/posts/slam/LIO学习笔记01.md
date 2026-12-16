@@ -3,7 +3,7 @@ title = "LIO 学习笔记 01"
 description = "关于 LIO SLAM 系统的学习"
 date = 2026-04-14
 draft = false
-tags = ["slam", "学习笔记", "c++"]
+tags = ["LIO", "雷达", "C++"]
 categories = ["SLAM"]
 math = true
 +++

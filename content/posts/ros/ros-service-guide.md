@@ -3,7 +3,7 @@ title = 'ROS 服务创建与调用指南'
 description = "介绍 ROS 服务的通信原理、创建步骤和调用方法，包含 C++/Python 示例"
 date = '2026-06-17'
 draft = false
-tags = ["slam", "学习笔记"]
+tags = ["C++", "Python", "工程指南"]
 categories = ["ROS"]
 +++
 

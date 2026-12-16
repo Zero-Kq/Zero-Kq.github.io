@@ -3,8 +3,8 @@ title = '无后端如何存数据：GitHub Pages 下的浏览器存储与私有 
 description = "以六爻手记（Liuyao）实验项目为例，探讨纯静态 GitHub Pages 站点如何利用浏览器 localStorage 与 GitHub 私有 Gist 实现无服务器的数据持久化与跨设备同步。"
 date = '2026-11-26'
 draft = false
-tags = ['工具', '学习笔记']
-categories = ['Web']
+tags = ["GitHub", "静态站点", "工具"]
+categories = ["Web"]
 toc = true
 math = false
 +++

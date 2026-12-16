@@ -9,13 +9,20 @@
   data-tags="{{ delimit $tags "|" }}"
   data-search="{{ $searchText }}">
   <div class="post-card-top">
-    <span class="index-mark">{{ printf "%02d MIN" .ReadingTime }}</span>
+    <a class="index-mark post-card-category" href="{{ "posts/" | relURL }}?category={{ $primaryCat | urlquery }}">{{ $primaryCat }}</a>
     <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006.01.02" }}</time>
   </div>
   <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
   <p>{{ $desc }}</p>
   <footer>
-    <a class="tag-badge" href="{{ "posts/" | relURL }}?category={{ $primaryCat | urlquery }}">{{ $primaryCat }}</a>
+    <div class="post-card-tags">
+      {{- range $idx, $tag := $tags }}
+      <a class="tag-badge{{ if ge $idx 3 }} is-extra{{ end }}" href="{{ "posts/" | relURL }}?tag={{ $tag | urlquery }}">#{{ $tag }}</a>
+      {{- end }}
+      {{- if gt (len $tags) 3 }}
+      <span class="tag-badge-more" aria-label="另外 {{ sub (len $tags) 3 }} 个标签">+{{ sub (len $tags) 3 }}</span>
+      {{- end }}
+    </div>
     <a class="text-link" href="{{ .RelPermalink }}">阅读 <span>→</span></a>
   </footer>
 </article>

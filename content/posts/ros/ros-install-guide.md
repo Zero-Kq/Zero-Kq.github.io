@@ -3,7 +3,7 @@ title = 'Ubuntu ROS 环境安装与配置指南'
 description = "介绍 Ubuntu 下 ROS2 Foxy 的安装步骤、系统环境检查、ROS1 与 ROS2 切换配置，以及编译命令和终端指令对照"
 date = '2026-03-12'
 draft = false
-tags = ["linux", "学习笔记"]
+tags = ["Ubuntu", "环境配置"]
 categories = ["ROS"]
 toc = true
 +++

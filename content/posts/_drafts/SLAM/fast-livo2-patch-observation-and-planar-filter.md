@@ -3,8 +3,8 @@ title = 'FAST-LIVO2 视觉直接法 8x8 观测模型分析与平面内建点优�
 description = '深入剖析 FAST-LIVO2 视觉 8x8 直接光度观测模型在深度突变与 3D 棱角处的失效机理，对比特征点法与半直接法权衡，给出基于 PCA 平面度、切向共面与分层准入的轻量优化方案。'
 date = '2026-11-30'
 draft = false
-tags = ['slam', '视觉', '雷达', '优化']
-categories = ['SLAM']
+tags = ["FAST-LIVO2", "视觉", "雷达", "平面拟合"]
+categories = ["SLAM"]
 toc = true
 math = true
 +++

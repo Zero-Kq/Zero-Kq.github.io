@@ -3,8 +3,8 @@ title = "Hugo 快速入门指南"
 description = "快速上手 Hugo 静态网站生成器"
 date = 2026-03-15
 draft = false
-tags = ["Hugo", "教程"]
-categories = ["技术"]
+tags = ["Hugo", "工程指南"]
+categories = ["Web"]
 +++
 
 # Hugo 快速入门指南

@@ -3,7 +3,7 @@ title = '无人机仿真环境搭建指南'
 description = "介绍 ROS、PX4-Autopilot、Gazebo、MAVROS 与 QGroundControl 的安装与配置流程，用于搭建完整的无人机仿真开发环境"
 date = '2026-03-11'
 draft = false
-tags = ["学习笔记", "工具"]
+tags = ["PX4", "Gazebo", "环境配置"]
 categories = ["ROS"]
 toc = true
 +++

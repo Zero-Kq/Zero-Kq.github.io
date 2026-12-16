@@ -3,8 +3,8 @@ title = "我的第一篇学习笔记"
 description = "关于 Hugo 和 PaperMod 主题的学习"
 date = 2026-03-16
 draft = false
-tags = ["Hugo", "PaperMod", "学习笔记"]
-categories = ["技术"]
+tags = ["Hugo", "可视化"]
+categories = ["Web"]
 +++
 
 # 我的第一篇学习笔记

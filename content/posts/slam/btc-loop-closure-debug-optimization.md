@@ -3,7 +3,7 @@ title = 'BTC 回环检测模块调试与性能优化经验总结'
 description = "记录 VoxelSLAM 的 BTC 描述子模块移植至 ZLIO 项目中遇到的致命 Bug、性能瓶颈及极致优化方案，从单次 60+ ms 优化至 0.5 ms 以下的完整过程"
 date = '2026-06-29'
 draft = false
-tags = ["slam", "C++", "优化", "学习笔记"]
+tags = ["回环检测", "BTC", "性能优化", "调试复盘"]
 categories = ["SLAM"]
 toc = true
 +++

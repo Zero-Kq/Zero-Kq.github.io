@@ -1,9 +1,23 @@
 {{- define "main" -}}
 {{- $posts := (where site.RegularPages "Section" "posts").ByDate.Reverse -}}
+{{- $catSet := dict -}}
+{{- range $posts -}}
+  {{- range (.Params.categories | default (slice)) -}}
+    {{- $catSet = merge $catSet (dict . true) -}}
+  {{- end -}}
+{{- end -}}
+{{- $catCount := len $catSet -}}
+{{- $latestYear := now.Format "2006" -}}
+{{- $latestDate := "" -}}
+{{- if gt (len $posts) 0 -}}
+  {{- $latestPost := index $posts 0 -}}
+  {{- $latestYear = $latestPost.Date.Format "2006" -}}
+  {{- $latestDate = $latestPost.Date.Format "2006.01.02" -}}
+{{- end -}}
 {{- $slamCount := len (where $posts "Params.categories" "intersect" (slice "SLAM")) -}}
 {{- $rosCount := len (where $posts "Params.categories" "intersect" (slice "ROS")) -}}
 {{- $perceptionCount := len (where $posts "Params.categories" "intersect" (slice "感知")) -}}
-{{- $infraCount := len (where $posts "Params.categories" "intersect" (slice "Linux" "学习笔记" "其他" "Web" "技术")) -}}
+{{- $infraCount := len (where $posts "Params.categories" "intersect" (slice "Linux" "Web" "其他")) -}}
 {{- $projects := where site.RegularPages "Section" "projects" -}}
 
 <section class="home-hero">
@@ -47,15 +61,30 @@
       </div>
     </div>
 
-    <aside class="signal-panel">
+    <aside class="signal-panel" aria-label="站点数据概览">
       <div class="panel-header">
-        <span>LIVE INDEX</span>
-        <span>ZERO-KQ.GITHUB.IO</span>
+        <span class="panel-live"><i aria-hidden="true"></i>LIVE INDEX</span>
+        <span>{{ $latestYear }}</span>
       </div>
-      <div class="metric"><strong>{{ printf "%02d" (len $posts) }}</strong><span>篇技术博客</span></div>
-      <div class="metric"><strong>{{ printf "%02d" $slamCount }}</strong><span>篇 SLAM 核心推导</span></div>
-      <div class="metric"><strong>{{ printf "%02d" (len $projects) }}</strong><span>个开源项目（持续扩充）</span></div>
-      <div class="signal-status"><i></i><span>ACTIVE · ZLIO / IESKF / OPEN SOURCE</span></div>
+      <a class="metric" href="{{ "posts/" | relURL }}">
+        <strong>{{ printf "%02d" (len $posts) }}</strong>
+        <span>篇技术博客</span>
+        <i aria-hidden="true">→</i>
+      </a>
+      <a class="metric" href="{{ "posts/" | relURL }}#filter">
+        <strong>{{ printf "%02d" $catCount }}</strong>
+        <span>个专题分类</span>
+        <i aria-hidden="true">→</i>
+      </a>
+      <a class="metric" href="{{ "projects/" | relURL }}">
+        <strong>{{ printf "%02d" (len $projects) }}</strong>
+        <span>个开源项目</span>
+        <i aria-hidden="true">→</i>
+      </a>
+      <a class="signal-status" href="{{ "archive/" | relURL }}">
+        <span>{{- if $latestDate }}UPDATED {{ $latestDate }}{{ else }}TIMELINE ARCHIVE{{ end -}}</span>
+        <span class="signal-status-link">ARCHIVE</span>
+      </a>
     </aside>
   </div>
 
@@ -97,7 +126,7 @@
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category=SLAM"><b>01</b><span>SLAM 状态估计、点云配准与回环检测</span><small>{{ printf "%02d" $slamCount }} 篇</small><i>→</i></a>
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category=ROS"><b>02</b><span>ROS 通信、PX4 无人机仿真与环境搭建</span><small>{{ printf "%02d" $rosCount }} 篇</small><i>→</i></a>
       <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "感知" | urlquery }}"><b>03</b><span>端侧视觉感知与 K230 YOLOv8 部署</span><small>{{ printf "%02d" $perceptionCount }} 篇</small><i>→</i></a>
-      <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "Linux,学习笔记,其他,Web,技术" | urlquery }}"><b>04</b><span>Linux 系统配置、Git 与工程基建</span><small>{{ printf "%02d" $infraCount }} 篇</small><i>→</i></a>
+      <a class="discipline-row" href="{{ "posts/" | relURL }}?category={{ "Linux,Web,其他" | urlquery }}"><b>04</b><span>Linux 系统配置、Git 与工程基建</span><small>{{ printf "%02d" $infraCount }} 篇</small><i>→</i></a>
     </div>
   </div>
 </section>

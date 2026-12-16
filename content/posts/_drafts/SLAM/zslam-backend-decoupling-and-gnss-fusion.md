@@ -3,8 +3,8 @@ title = 'ZSLAM 独立 GTSAM 后端重构与 GNSS 位置航向融合实践'
 description = '记录 ZSLAM 将耦合位姿图拆分为独立纯位姿后端与全局传感器模块，并基于 GTSAM iSAM2 实现带杠杆臂的位置与双天线航向 ENU 全局融合的工程实践与实包精度评估。'
 date = '2026-12-04'
 draft = false
-tags = ['slam', '优化', '雷达', '视觉']
-categories = ['SLAM']
+tags = ["GTSAM", "因子图", "GNSS", "雷达"]
+categories = ["SLAM"]
 toc = true
 math = true
 +++

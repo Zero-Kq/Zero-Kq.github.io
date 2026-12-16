@@ -3,7 +3,7 @@ title = 'Linux 桌面快捷方式配置指南'
 description = "介绍如何将 Electron 框架或解压即用的 Linux 应用程序配置为桌面版应用，使其出现在系统应用菜单、任务栏中并拥有独立桌面图标"
 date = '2026-06-11'
 draft = false
-tags = ["linux", "工具"]
+tags = ["环境配置", "工具"]
 categories = ["Linux"]
 toc = true
 +++

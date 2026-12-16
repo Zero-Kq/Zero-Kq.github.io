@@ -20,7 +20,6 @@
     {{- end }}
     <div class="article-meta">
       <span>发布于 <strong>{{ .Date.Format "2006-01-02" }}</strong></span>
-      <span>预计阅读 <strong>{{ .ReadingTime }} 分钟</strong></span>
       <span>分类 <a class="tag-badge" href="{{ "posts/" | relURL }}?category={{ $primaryCat | urlquery }}">{{ $primaryCat }}</a></span>
     </div>
     {{- with .Params.tags }}
@@ -47,9 +46,12 @@
         <a class="text-link" href="{{ "posts/" | relURL }}">← 返回博客列表</a>
       </p>
 
-      {{- if or .PrevInSection .NextInSection }}
+      {{- $sectionPages := (where site.RegularPages "Section" .Section).ByDate.Reverse -}}
+      {{- $newer := $sectionPages.Next . -}}
+      {{- $older := $sectionPages.Prev . -}}
+      {{- if or $newer $older }}
       <nav class="article-nav" aria-label="文章导航">
-        {{- with .NextInSection }}
+        {{- with $newer }}
         <a class="article-nav-card" href="{{ .RelPermalink }}">
           <span>← 较新一篇</span>
           <strong>{{ .Title }}</strong>
@@ -58,7 +60,7 @@
         <div></div>
         {{- end }}
 
-        {{- with .PrevInSection }}
+        {{- with $older }}
         <a class="article-nav-card is-next" href="{{ .RelPermalink }}">
           <span>较早一篇 →</span>
           <strong>{{ .Title }}</strong>

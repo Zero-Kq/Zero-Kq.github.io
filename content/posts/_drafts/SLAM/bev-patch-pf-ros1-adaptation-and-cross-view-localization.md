@@ -3,8 +3,8 @@ title = 'BEV-Patch-PF 跨视角卫星图定位工程实践：从 ROS 1 移植到
 description = '围绕 BEV-Patch-PF 跨视角地理定位系统，梳理粒子滤波与 GTSAM 因子图融合边界、ROS 1 Noetic 与 TensorRT 10.9 工程化移植、实车 594 秒多轮排查及无神经网络依赖的 RGB 几何混合观测后端设计。'
 date = '2026-12-11'
 draft = false
-tags = ['slam', '视觉', '雷达', '优化', '工具']
-categories = ['SLAM']
+tags = ["GTSAM", "视觉", "雷达", "调试复盘"]
+categories = ["SLAM"]
 toc = true
 math = true
 +++

@@ -3,8 +3,8 @@ title = "Linux 系统配置与问题解决指南"
 description = "Linux 系统中常见问题的解决方案，包括 NVIDIA 驱动安装、桌面环境故障排除、WPS 字体配置、输入法设置、终端配置以及 GNOME 桌面美化等内容"
 date = 2024-02-11
 draft = false
-tags = ["Linux", "Ubuntu", "实用工具"]
-categories = ["学习笔记"]
+tags = ["Ubuntu", "环境配置", "工具"]
+categories = ["Linux"]
 +++
 
 ## 1. Nvidia 驱动配置

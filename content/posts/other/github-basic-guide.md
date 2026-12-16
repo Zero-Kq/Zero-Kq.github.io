@@ -3,7 +3,7 @@ title = 'GitHub 基础使用指南'
 description = "介绍如何使用 Personal Access Token 克隆私人仓库、保存 Git 凭据，以及配置全局与局部用户名和邮箱"
 date = '2026-03-11'
 draft = false
-tags = ["工具", "学习笔记"]
+tags = ["Git", "GitHub", "工具"]
 categories = ["其他"]
 toc = true
 +++

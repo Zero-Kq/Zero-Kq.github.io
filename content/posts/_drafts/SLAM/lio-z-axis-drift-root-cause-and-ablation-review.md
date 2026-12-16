@@ -3,8 +3,8 @@ title = '纯 LIO 长直道 Z 轴单调漂移根因排查与消融复盘'
 description = '基于 FusionPortable V2 ugv_campus00 数据集，完整复盘纯 LIO 在长距离高速直行下 Z 轴单调抬头的因果定位过程、点云去畸变乱序 Bug 修复、四轮 30+ 组刚度/门控/重力观测消融的 Pareto 边界，以及 Roll/Pitch 与 Yaw 可观性不对称等关键理论辨析。'
 date = '2026-12-08'
 draft = false
-tags = ['slam', 'LIO', 'IESKF', '调试复盘', '雷达']
-categories = ['SLAM']
+tags = ["LIO", "IESKF", "雷达", "调试复盘"]
+categories = ["SLAM"]
 toc = true
 math = true
 +++
